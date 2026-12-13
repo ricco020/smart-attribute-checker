@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'">
+<title>SMART attribute checker: paste smartctl -A, see the 5 Backblaze warning attributes</title>
+<meta name="description" content="Paste the output of smartctl -A. The page flags the five SMART attributes Backblaze uses for failure prediction (5, 187, 188, 197, 198). Runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://ricco020.github.io/smart-attribute-checker/">
+<style>body{font:16px/1.5 Georgia,serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1b1b1b}textarea{width:100%;height:14rem;font:13px monospace}button{padding:.5rem 1rem;font-size:1rem;margin:.5rem 0}.bad{color:#9b1c1c}.ok{color:#14532d}li{margin:.3rem 0}small{color:#555}</style></head>
+<body>
+<h1>SMART attribute checker</h1>
+<p>Run <code>sudo smartctl -A /dev/sdX</code>, paste the table below. The page flags a non-zero raw value on the five attributes Backblaze monitors for failure prediction, and any attribute whose normalized value has fallen to its threshold. ATA/SATA drives only (NVMe output has a different format). Nothing leaves your browser.</p>
+<textarea id="in" spellcheck="false" placeholder="ID# ATTRIBUTE_NAME FLAG VALUE WORST THRESH TYPE UPDATED WHEN_FAILED RAW_VALUE"></textarea><br>
+<button id="go">Check</button>
+<div id="out" aria-live="polite"></div>
+<h2>What this does not tell you</h2>
+<p>Backblaze reported that 76.7% of failed drives had at least one of these five attributes above zero, against 4.2% of operational drives, so 23.3% of failures gave no warning in these statistics. A clean result here is not a clean bill of health, and the figures describe Backblaze's fleet, not your drive. A non-zero 197 (pending sectors) is the early warning: copy what matters off the drive first.</p>
+<p>Longer explanation of each attribute and what to do next: <a href="https://www.save-my-disk.com/en/blog/smartctl-bad-sectors-check-2026?ref=gh-smart-checker">smartctl and bad sectors, what it really tells you</a>.</p>
+<p><small>Source: <a href="https://github.com/ricco020/smart-attribute-checker">code and tests</a> (MIT). Attribute list from Backblaze's published drive statistics.</small></p>
+<script src="parse.js"></script>
+<script>
+document.getElementById('go').onclick=function(){
+  var r=parse(document.getElementById('in').value),v=verdict(r),o=document.getElementById('out');o.textContent='';
+  function p(cls,t){var e=document.createElement('p');e.className=cls;e.textContent=t;o.appendChild(e)}
+  if(!v.rows){p('bad','No SMART attribute rows recognised. Paste the table printed by smartctl -A (ATA drives).');return}
+  p('',v.rows+' attributes read.');
+  if(v.hits.length){p('bad','Warning: '+v.hits.length+' flagged.');var ul=document.createElement('ul');v.hits.forEach(function(h){var li=document.createElement('li');li.textContent='ID '+h.id+', '+h.label+': '+h.raw;ul.appendChild(li)});o.appendChild(ul);p('','Back up what matters now, before any repair attempt or further stress on the drive.')}
+  else p('ok','None of the five monitored attributes is above zero, and no normalized value has reached its threshold.');
+  if(v.missing.length)p('','Not reported by this drive: '+v.missing.join(', ')+'.');
+};
+</script></body></html>
